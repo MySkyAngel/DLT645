@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Dlt645Master.Core\Dlt645Master.Core.csproj" />
+    <!-- slice-04：App 需引用 Transport 以在 DI 装配仿真链路（LoopbackTransport + Dlt645MeterSlave）。 -->
+    <ProjectReference Include="..\Dlt645Master.Transport\Dlt645Master.Transport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Prism.DryIoc" Version="9.0.537" />
+    <!-- slice-05：三相电压趋势图。锁定 2.0.4 正式版（MIT 许可证），禁用浮动版本。 -->
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.4" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- slice-05：TFM 指定 Windows 10 平台版本，使 SkiaSharp.Views.WPF / OpenTK 解析到现代 net8.0 目标
+         （否则回落 net462 兼容目标并产生 NU1701 警告）。 -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- slice-07：程序集信息（产品名/版本/版权），随作品收官定版 1.0.0。 -->
+    <Product>DL/T645 电能表主站</Product>
+    <AssemblyTitle>DL/T645 电能表主站</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <Copyright>Copyright © 2026 Jayla630</Copyright>
+  </PropertyGroup>
+
+</Project>
