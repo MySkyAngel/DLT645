@@ -34,6 +34,12 @@ public sealed class FluctuatingMeterDataSource : IMeterDataSource
     private readonly IMeterDataSource _baseline;
     private readonly Random _random;
 
+    /// <summary>
+    /// 同一个仿真源会被两条线程同时读：从站应答线程（外部主站来问）与界面定时刷新（卡片墙展示本机供数）。
+    /// 游走状态是可变列表，必须串行化，否则并发读写会抛「集合已修改」或让同一帧读到半更新的值。
+    /// </summary>
+    private readonly object _gate = new();
+
     /// <summary>各数据标识的当前游走值（首次读取时从基准值初始化）。</summary>
     private readonly List<(byte[] DataId, decimal Value)> _current = [];
 
@@ -47,23 +53,26 @@ public sealed class FluctuatingMeterDataSource : IMeterDataSource
 
     public bool TryGetValue(byte[] dataId, out decimal value)
     {
-        if (!_baseline.TryGetValue(dataId, out decimal baseValue))
+        lock (_gate)
         {
-            value = default;
-            return false;
+            if (!_baseline.TryGetValue(dataId, out decimal baseValue))
+            {
+                value = default;
+                return false;
+            }
+
+            DataItemDefinition? definition = DataItemCatalog.Find(dataId);
+            decimal resolution = Resolution(definition?.DecimalPlaces ?? 2);
+            decimal previous = FindCurrent(dataId) ?? baseValue;
+
+            decimal next = definition?.Category == DataItemCategory.Energy
+                ? NextEnergy(previous, resolution)
+                : NextWalk(previous, ResolveProfile(definition?.Category, baseValue, resolution), resolution);
+
+            SetCurrent(dataId, next);
+            value = next;
+            return true;
         }
-
-        DataItemDefinition? definition = DataItemCatalog.Find(dataId);
-        decimal resolution = Resolution(definition?.DecimalPlaces ?? 2);
-        decimal previous = FindCurrent(dataId) ?? baseValue;
-
-        decimal next = definition?.Category == DataItemCategory.Energy
-            ? NextEnergy(previous, resolution)
-            : NextWalk(previous, ResolveProfile(definition?.Category, baseValue, resolution), resolution);
-
-        SetCurrent(dataId, next);
-        value = next;
-        return true;
     }
 
     /// <summary>按类别查标定表，换算出本次游走的（步长, 下界, 上界）；统一保障步长不小于分辨率、下界恒正。</summary>

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Dlt645Master.App.Services;
 using Dlt645Master.App.Tests.Fakes;
 using Dlt645Master.App.ViewModels;
 using Dlt645Master.Core.Configuration;
@@ -149,5 +150,103 @@ public class MainWindowViewModelChartTests
 
         vm.DataItems.First(o => o.Unit == "V").IsSelected = true;
         vm.IsVoltageChartUnsubscribed.Should().BeFalse("勾回任意一相即恢复订阅");
+    }
+
+    // ---- 电压 ⇄ 电流量纲切换 ----
+
+    private static ObservableCollection<double> CurrentBufferOf(MainWindowViewModel vm, int index)
+        => (ObservableCollection<double>)vm.CurrentSeries[index].Values!;
+
+    [Fact]
+    public void Trend_DefaultsToVoltageAndExposesCurrentSeries()
+    {
+        (MainWindowViewModel vm, _, _) = Create();
+
+        vm.Trend.Should().Be(TrendKind.Voltage);
+        vm.IsVoltageTrend.Should().BeTrue();
+        vm.TrendSeries.Should().BeSameAs(vm.VoltageSeries);
+        vm.TrendYAxes.Should().BeSameAs(vm.VoltageYAxes);
+        vm.TrendSections.Should().ContainSingle("电压模式才有 250V 警戒线");
+        vm.TrendTitle.Should().Contain("电压");
+
+        vm.CurrentSeries.Should().HaveCount(3, "电流同样三条相线");
+        vm.CurrentSeries.Select(s => s.Name).Should().BeEquivalentTo(["A 相电流", "B 相电流", "C 相电流"]);
+        CurrentBufferOf(vm, 0).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SelectCurrentTrend_SwitchesSeriesAxesAndLegend()
+    {
+        (MainWindowViewModel vm, _, _) = Create();
+        List<string> raised = [];
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName!);
+
+        vm.SelectCurrentTrendCommand.Execute();
+
+        vm.Trend.Should().Be(TrendKind.Current);
+        vm.IsCurrentTrend.Should().BeTrue();
+        vm.TrendSeries.Should().BeSameAs(vm.CurrentSeries);
+        vm.TrendYAxes.Should().BeSameAs(vm.CurrentYAxes);
+        vm.TrendSections.Should().BeEmpty("电流没有固定上限警戒线");
+        vm.TrendTitle.Should().Contain("电流");
+        vm.TrendLegendHint.Should().Contain("电流");
+        raised.Should().Contain(nameof(MainWindowViewModel.TrendSeries));
+        raised.Should().Contain(nameof(MainWindowViewModel.TrendTitle));
+
+        vm.SelectVoltageTrendCommand.Execute();
+        vm.Trend.Should().Be(TrendKind.Voltage);
+        vm.TrendSeries.Should().BeSameAs(vm.VoltageSeries);
+        vm.TrendSections.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CurrentReadings_FillCurrentBuffersIndependentlyOfVoltage()
+    {
+        (MainWindowViewModel vm, FakePollingService service, _) = Create();
+
+        service.RaiseReadCompleted(SuccessResult(DataItemCatalog.CurrentPhaseA.DataId, 1.234m));
+        service.RaiseReadCompleted(SuccessResult(DataItemCatalog.CurrentPhaseB.DataId, 1.210m));
+        service.RaiseReadCompleted(SuccessResult(DataItemCatalog.CurrentPhaseC.DataId, 1.198m));
+
+        CurrentBufferOf(vm, 0).Should().ContainSingle().Which.Should().Be(1.234);
+        CurrentBufferOf(vm, 1).Should().ContainSingle().Which.Should().Be(1.210);
+        CurrentBufferOf(vm, 2).Should().ContainSingle().Which.Should().Be(1.198);
+        BufferOf(vm, 0).Should().BeEmpty("电流不能污染电压缓冲");
+    }
+
+    [Fact]
+    public void CurrentBuffers_RollingWindowCapsAtMaxTrendPoints()
+    {
+        (MainWindowViewModel vm, FakePollingService service, _) = Create();
+        int total = MainWindowViewModel.MaxTrendPoints + 5;
+
+        for (int i = 0; i < total; i++)
+        {
+            service.RaiseReadCompleted(SuccessResult(DataItemCatalog.CurrentPhaseA.DataId, 1.000m + i * 0.001m));
+        }
+
+        ObservableCollection<double> buffer = CurrentBufferOf(vm, 0);
+        buffer.Should().HaveCount(MainWindowViewModel.MaxTrendPoints);
+        buffer[^1].Should().Be((double)(1.000m + (total - 1) * 0.001m), "裁剪只丢最旧点，最新点必须留着");
+    }
+
+    [Fact]
+    public void IsCurrentChartUnsubscribed_TogglesWithCurrentSelection()
+    {
+        (MainWindowViewModel vm, _, _) = Create();
+        vm.SelectCurrentTrendCommand.Execute();
+        vm.IsTrendChartUnsubscribed.Should().BeFalse("默认全选含三相电流");
+
+        foreach (DataItemOption option in vm.DataItems.Where(o => o.Unit == "A").ToList())
+        {
+            option.IsSelected = false;
+        }
+
+        vm.IsCurrentChartUnsubscribed.Should().BeTrue();
+        vm.IsTrendChartUnsubscribed.Should().BeTrue("切到电流后空态看电流的勾选");
+        vm.TrendEmptyHint.Should().Contain("电流");
+
+        vm.DataItems.First(o => o.Unit == "A").IsSelected = true;
+        vm.IsTrendChartUnsubscribed.Should().BeFalse();
     }
 }

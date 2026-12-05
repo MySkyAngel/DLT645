@@ -12,8 +12,27 @@
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 测试需要固定时序：置 false 关掉仿真自带定时刷新，由用例手工触发快照，避免后台线程与断言竞争。 -->
+    <InternalsVisibleTo Include="Dlt645Master.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 应用图标：exe 文件图标 + 窗口/任务栏图标（窗口用 pack URI 引用同一份资源）。 -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 授权信息写进程序集元数据：文件属性「详细信息」里可直接看到许可证与第三方声明位置。 -->
+    <AssemblyMetadata Include="License" Value="MIT" />
+    <AssemblyMetadata Include="LicenseFile" Value="LICENSE" />
+    <AssemblyMetadata Include="ThirdPartyNotices" Value="THIRD-PARTY-NOTICES.md" />
+    <AssemblyMetadata Include="UpstreamRepository" Value="https://github.com/agentthink/MeterSim645" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- slice-05：TFM 指定 Windows 10 平台版本，使 SkiaSharp.Views.WPF / OpenTK 解析到现代 net8.0 目标
          （否则回落 net462 兼容目标并产生 NU1701 警告）。 -->
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
@@ -25,6 +44,11 @@
     <AssemblyTitle>DL/T645 电能表主站</AssemblyTitle>
     <Version>1.0.0</Version>
     <Copyright>Copyright © 2026 Jayla630</Copyright>
+    <!-- 授权与来源（NuGet 与组装信息口径一致） -->
+    <Authors>Jayla630</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/agentthink/MeterSim645</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
 </Project>
