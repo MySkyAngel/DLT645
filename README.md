@@ -13,6 +13,7 @@
 
 ## 目录
 
+- [来历与本分支改动](#来历与本分支改动)
 - [它解决什么问题](#它解决什么问题)
 - [核心能力](#核心能力)
 - [快速开始](#快速开始)
@@ -29,6 +30,29 @@
 - [第三方组件与授权引用](#第三方组件与授权引用)
 - [来源与致谢](#来源与致谢)
 - [免责声明](#免责声明)
+
+## 来历与本分支改动
+
+**这不是从零写的项目。** 它是 [agentthink/MeterSim645](https://github.com/agentthink/MeterSim645) 的二次开发分支，托管在 [MySkyAngel/DLT645](https://github.com/MySkyAngel/DLT645)，**不是上游的官方版本**。
+
+上游以 **MIT** 许可证发布（Copyright © 2026 **Jayla630**）。本分支完整继承其许可证与版权声明：首个提交 `5095beb` 就是上游快照，原样保留、未改写历史；后续改动以独立提交叠加，可逐条对照。
+
+### 为什么要改
+
+四个原因，都来自实际使用中卡住的地方：
+
+| 卡在哪 | 这次改了什么 |
+|---|---|
+| 链路和端口写死在代码里，换设备、换链路要改代码重编译 | 抽出 `ITransportHost` / `TransportHost`，串口与网口（TCP）在运行期切换，端口、波特率、帧格式都能在界面上改 |
+| 「仿真」被当成一条额外通道：既占了口，又要再配一个对端 | 把两件事拆开——**串口/网口决定通讯方式，真机/仿真决定我们是谁**。仿真时本机就是那块表，占住一个端口或一个串口对外应答，不需要虚拟串口对，也不需要第二个口 |
+| 切到仿真后卡片墙一片空白（「没有仿真点」） | 启动仿真即铺满 11 项对外供数，按 1 秒节拍像真表一样走字；勾选清单就是供数清单，取消勾选即下架 |
+| 趋势图只有三相电压，电流只能在卡片上看数字 | 顶部一键切到三相电流，量程自适应、相色虚线，与电压模式共用同一套采样缓冲 |
+
+另外补齐了工程化缺口：自制应用图标（16–256 共 7 个尺寸）、单文件 exe 内嵌授权元数据、本 README 与第三方组件清单。
+
+### 改了多少
+
+相对上游快照 `5095beb`：**33 个文件变更，+3902 / −161 行**（新增 24、修改 9、删除 0），测试 **209 例全绿**（Core 23 / Transport 57 / App 129）。上游的协议编解码、数据项目录与 MVVM 骨架未推翻重写，改动集中在传输层、仿真从站与界面交互。
 
 ## 它解决什么问题
 
@@ -57,8 +81,8 @@
 **源码构建**（需要 [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)）：
 
 ```powershell
-git clone https://github.com/agentthink/MeterSim645.git
-cd MeterSim645
+git clone https://github.com/MySkyAngel/DLT645.git
+cd DLT645
 
 dotnet build                                        # 编译
 dotnet test                                         # 跑全部测试
@@ -270,7 +294,27 @@ dotnet test        # 209 例全绿
 
 ## 来源与致谢
 
-- 上游项目：[agentthink/MeterSim645](https://github.com/agentthink/MeterSim645)（MIT，Copyright © 2026 Jayla630）。本仓库在其基础上二次开发，新增 TCP 链路与端口可配、仿真从站（本机扮演电表对外应答）、电压/电流趋势切换、仿真点位可视化、应用图标等，并保留原始版权与许可声明。
+**来历**
+
+- 上游：[agentthink/MeterSim645](https://github.com/agentthink/MeterSim645)，MIT 许可证，Copyright © 2026 **Jayla630**。
+- 本分支：[MySkyAngel/DLT645](https://github.com/MySkyAngel/DLT645)，2026 年 12 月起基于上游快照 `5095beb` 二次开发。**非上游官方发布**，功能差异与使用问题请提到本仓库，不必打扰上游维护者。
+- 许可继承：本分支的全部改动同样以 MIT 发布，原始版权声明与许可文本（[LICENSE](LICENSE)）随仓库保留；分发二进制时请一并附带 `LICENSE` 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+**与上游同步**
+
+本仓库保留了两个 remote：`origin` 指向本分支，`upstream` 指向上游。
+
+```bash
+# 当前工作副本已配好；新克隆的话先加一次
+git remote add upstream https://github.com/agentthink/MeterSim645.git
+git fetch upstream
+git merge upstream/main        # 或 git rebase upstream/main
+```
+
+上游若继续演进，本分支的「串口/网口＝通讯方式，真机/仿真＝角色」改造可能与原设计冲突，合并时以这条语义为准。
+
+**致谢**
+
 - 感谢 [LiveCharts2](https://github.com/beto-rodriguez/LiveCharts2)、[Prism](https://github.com/PrismLibrary/Prism)、[SkiaSharp](https://github.com/mono/SkiaSharp) 的作者与维护者。
 - 图标为本项目自制；界面配色参考工业 HMI 常见深色方案，未使用任何第三方视觉素材。
 
